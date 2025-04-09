@@ -22,6 +22,7 @@ struct sv39_pte {
     unsigned long N : 1;
 };
 
+#define SV39_PTE_BIT_N (1UL << 63)
 #define SV39_PTE_BIT_V 0x01
 #define SV39_PTE_BIT_R 0x02
 #define SV39_PTE_BIT_W 0x04
@@ -52,7 +53,7 @@ void mmu_clear_mem(void *addr, unsigned long size);
 
 unsigned long mmu_new_page_table_page();
 
-void mmu_map_new(unsigned long base_addr, unsigned long vaddr, unsigned long paddr, int idx);
+void mmu_map_new(unsigned long base_addr, unsigned long vaddr, unsigned long paddr, int idx, int napot);
 
 void mmu_pmp_allow_all();
 

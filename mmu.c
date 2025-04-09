@@ -23,7 +23,7 @@ unsigned long mmu_new_page_table_page() {
     return simplemm.page_table_alloc_ptr;
 }
 
-void mmu_map_new(unsigned long base_addr, unsigned long vaddr, unsigned long paddr, int idx) {
+void mmu_map_new(unsigned long base_addr, unsigned long vaddr, unsigned long paddr, int idx, int napot) {
     // assume we have all page table pages which pa = va
     // idx: 0: 4KB, 1: 2MB, 2: 1GB
     for (int i=2;i>=idx;i--) {
@@ -34,6 +34,9 @@ void mmu_map_new(unsigned long base_addr, unsigned long vaddr, unsigned long pad
                 *pte =  SV39_PTE_BIT_V | SV39_PTE_BIT_R | SV39_PTE_BIT_W | 
                         SV39_PTE_BIT_X | SV39_PTE_BIT_A | SV39_PTE_BIT_D |
                         SV39_SET_PA(paddr); // Don't set U bit as mstatus.SUM is prohibited by default
+                if (napot) {
+                    *pte |= SV39_PTE_BIT_N;
+                }
             }
         }
         else {
@@ -63,12 +66,16 @@ void mmu_init() {
     simplemm.page_table_ptr = (unsigned long)mmu_new_page_table_page();    
     // map 0x80000000 + 1GB
     print_s("mmu map new begin!\n");
-    mmu_map_new(simplemm.page_table_ptr, 0x80000000, 0x80000000, 2);
-    mmu_map_new(simplemm.page_table_ptr, 0x40000000, 0x40000000, 2);
-    mmu_map_new(simplemm.page_table_ptr, 0x00000000, 0x80000000, 2);
+    mmu_map_new(simplemm.page_table_ptr, 0x80000000, 0x80000000, 2, 0);
+    mmu_map_new(simplemm.page_table_ptr, 0x40000000, 0x40000000, 2, 0);
+    mmu_map_new(simplemm.page_table_ptr, 0x01000000, 0x81008000, 0, 1);
     print_s("mmu map done!\n");
+    // deny physical access to (0x81000000+32KB-0x81000000+32KB+4KB) by PMA
+    asm volatile("csrw pmpaddr0, %0" : : "r" (((0x81000000ul+32*1024)>>2) | (((1<<12)-1)>>3))); // napot: 4KB
+    asm volatile("csrw pmpaddr1, %0" : : "r" (0xfffffffffffffffful)); // napot all
+    asm volatile("csrw pmpcfg0, %0" : : "r" ((((3<<3) | 7) << 8) | ((3<<3) | 1))); // 7->rwx 1->r (3<<3)->a:napot
     // pmp allow all
-    mmu_pmp_allow_all();
+    // mmu_pmp_allow_all();
     // clear satp
     asm volatile("csrw satp, %0" : : "r" (0));
     // set mpp to s-mode and mprv=1
