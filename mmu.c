@@ -1,6 +1,16 @@
 #include "mmu.h"
 #include "uart.h"
 
+typedef unsigned long size_t;
+
+void *memset(void *dst, int c, size_t n) {
+    unsigned char *p = (unsigned char *)dst;
+    while (n--) {
+        *p++ = (unsigned char)c;
+    }
+    return dst;
+}
+
 struct simple_mmu simplemm;
 
 void mmu_clear_mem(void *addr, unsigned long size) {

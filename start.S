@@ -1,4 +1,4 @@
-.text
+.section .text.start, "ax"
 .globl _start
 _start:
     li  x1, 0
