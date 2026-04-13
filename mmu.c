@@ -49,6 +49,29 @@ void mmu_map_new(unsigned long base_addr, unsigned long vaddr, unsigned long pad
     asm volatile("sfence.vma");
 }
 
+void mmu_map_new_flags(unsigned long base_addr, unsigned long vaddr, unsigned long paddr, int idx, unsigned long extra_flags) {
+    for (int i=2;i>=idx;i--) {
+        unsigned long *pte = ((unsigned long *)base_addr)+((vaddr>>(12+9*i))&0x1ff);
+        if (i == idx) {
+            if (*pte & SV39_PTE_BIT_V) print_s("Error! Page already exist\n");
+            else {
+                *pte =  SV39_PTE_BIT_V | SV39_PTE_BIT_R | SV39_PTE_BIT_W |
+                        SV39_PTE_BIT_X | SV39_PTE_BIT_A | SV39_PTE_BIT_D |
+                        SV39_SET_PA(paddr) | extra_flags;
+            }
+        }
+        else {
+            if (!(*pte & SV39_PTE_BIT_V)) {
+                unsigned long new_page = mmu_new_page_table_page();
+                *pte = SV39_PTE_BIT_V | SV39_SET_PA(new_page);
+            }
+            base_addr = SV39_GET_PA(*pte);
+        }
+    }
+    asm volatile("fence rw,rw");
+    asm volatile("sfence.vma");
+}
+
 void mmu_pmp_allow_all() {
 #ifdef ARCH_HAS_PMP
     asm volatile("csrw pmpaddr0, %0" : : "r" (0xfffffffffffffffful)); // napot all
@@ -69,6 +92,8 @@ void mmu_init() {
     print_s("mmu map done!\n");
     // pmp allow all
     mmu_pmp_allow_all();
+    // enable Svpbmt: set menvcfg.PBMTE (bit 62)
+    asm volatile("csrs 0x30a, %0" : : "r" (1UL << 62));
     // clear satp
     asm volatile("csrw satp, %0" : : "r" (0));
     // set mpp to s-mode and mprv=1

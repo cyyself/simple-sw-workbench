@@ -18,7 +18,7 @@ struct sv39_pte {
     unsigned long PPN1 : 9;
     unsigned long PPN2 : 26;
     unsigned long reserved : 7;
-    unsigned long PBMT : 2; // Svpbmt is not implemented, return 0
+    unsigned long PBMT : 2; // Svpbmt page-based memory type
     unsigned long N : 1;
 };
 
@@ -48,11 +48,19 @@ typedef enum {
 #define SATP_SET_MODE(mode) (((mode)*1ul) << 60)
 #define SATP_SET_PPN(ppn)  ((ppn) >> 12)
 
+#define SV39_PBMT_PMA  (0UL << 61)
+#define SV39_PBMT_NC   (1UL << 61)
+#define SV39_PBMT_IO   (2UL << 61)
+
+extern struct simple_mmu simplemm;
+
 void mmu_clear_mem(void *addr, unsigned long size);
 
 unsigned long mmu_new_page_table_page();
 
 void mmu_map_new(unsigned long base_addr, unsigned long vaddr, unsigned long paddr, int idx);
+
+void mmu_map_new_flags(unsigned long base_addr, unsigned long vaddr, unsigned long paddr, int idx, unsigned long extra_flags);
 
 void mmu_pmp_allow_all();
 

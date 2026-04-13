@@ -38,7 +38,7 @@ _start:
     add sp, sp, t0
     jal main
 poweroff:
-    j poweroff
+    .insn 4, 0x5006b
 _stack:
 .section .data
     .global bootstack
